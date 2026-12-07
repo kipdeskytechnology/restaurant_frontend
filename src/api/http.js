@@ -36,6 +36,24 @@ async function clearAuthStoreTokens() {
 }
 
 
+// The session is over: clear it and go to the login page, coming back to
+// this page afterwards. Before, tokens were cleared but the user stayed on a
+// page whose requests all failed.
+async function endSession() {
+  clearTokens();
+  await clearAuthStoreTokens();
+  const { default: router } = await import("../router");
+  const current = router.currentRoute.value;
+  if (current?.name !== "login") {
+    await router.replace({ name: "login", query: { redirect: current?.fullPath || "/" } });
+  }
+}
+
+// Sign-in endpoints answer 401 for a wrong password; that is not an expired
+// session, so don't try to refresh (it showed "No refresh token" instead of
+// "Invalid credentials").
+const NO_REFRESH = ["/auth/login", "/auth/forgot-password", "/auth/reset-password"];
+
 let isRefreshing = false;
 let queue = [];
 
@@ -60,8 +78,11 @@ http.interceptors.response.use(
     const status = err.response?.status;
 
     if (original?.url?.includes("/auth/refresh")) {
-      clearTokens();
-      await clearAuthStoreTokens();
+      await endSession();
+      return Promise.reject(err);
+    }
+
+    if (NO_REFRESH.some((p) => original?.url?.includes(p))) {
       return Promise.reject(err);
     }
 
@@ -106,9 +127,14 @@ http.interceptors.response.use(
         return http(original);
       } catch (refreshErr) {
         processQueue(refreshErr, null);
-        clearTokens();
-        await clearAuthStoreTokens();
-        return Promise.reject(refreshErr);
+        // No answer (offline, timeout): keep the session and let the page
+        // show its error; the next request tries again. Any answer from the
+        // server (401/403/...) or no refresh token means it is over.
+        if (refreshErr?.request && !refreshErr?.response) {
+          return Promise.reject(err);
+        }
+        await endSession();
+        return Promise.reject(err);
       } finally {
         isRefreshing = false;
       }
