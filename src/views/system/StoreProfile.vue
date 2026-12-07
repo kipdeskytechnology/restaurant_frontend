@@ -45,6 +45,7 @@ const form = ref({
   website_url: "", facebook_url: "",
   store_type: "", motto: "", notes: "",
   require_recipe_for_orders: true,
+  show_refunded_sales: false,
   low_stock_alerts_enabled: false,
   low_stock_alert_hour: 8,
 });
@@ -61,6 +62,7 @@ function fillForm(s) {
     website_url: s.website_url || "", facebook_url: s.facebook_url || "",
     store_type: s.store_type || "", motto: s.motto || "", notes: s.notes || "",
     require_recipe_for_orders: s.require_recipe_for_orders ?? true,
+    show_refunded_sales: !!s.show_refunded_sales,
     low_stock_alerts_enabled: !!s.low_stock_alerts_enabled,
     low_stock_alert_hour: typeof s.low_stock_alert_hour === "number" ? s.low_stock_alert_hour : 8,
   };
@@ -401,6 +403,18 @@ function initialsOf(name) {
                     </div>
                     <div class="form-check form-switch m-0">
                       <input id="reqRecipe" v-model="form.require_recipe_for_orders" class="form-check-input" type="checkbox" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-12">
+                  <div class="toggle-card">
+                    <div>
+                      <div class="fw-semibold">Show refunded sales on the tills</div>
+                      <div class="small text-muted">If on, every till lists refunded sales in Orders, marked Refunded, with the refund time and reason. Tills pick this up the next time they sync.</div>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                      <input id="showRefunded" v-model="form.show_refunded_sales" class="form-check-input" type="checkbox" />
                     </div>
                   </div>
                 </div>
