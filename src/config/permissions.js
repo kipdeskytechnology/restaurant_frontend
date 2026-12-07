@@ -56,6 +56,10 @@ export const PERMS = {
   CUSTOMERS_MANAGE: "customers:manage",
   KDS_READ: "kds:read",
   KDS_MANAGE: "kds:manage",
+  // Price authority (backend migration c8e5f2a9b1d6 grants these to every
+  // role that existed before)
+  ORDERS_PRICE_OVERRIDE: "orders:price_override",
+  ORDERS_DISCOUNT: "orders:discount",
 };
 
 // Roles considered "system admin" by the backend require_any_permission helper.

@@ -2,6 +2,8 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "vue-toastification";
+import { useAuthStore } from "../../stores/auth";
+import { PERMS } from "../../config/permissions";
 
 import DefaultLayout from "../../layouts/DefaultLayout.vue";
 import { StatusBadge, EmptyState, LoadingState } from "../../components/ui";
@@ -564,6 +566,9 @@ function resetForNewOrder() {
 // ===== pay =====
 const payTab = ref("single"); // single | split
 const payForm = ref({ method: "CASH", reference: "", discount_amount: "" });
+// Manual discounts need orders:discount on the server; hide the field otherwise.
+const auth = useAuthStore();
+const canManualDiscount = computed(() => auth.can(PERMS.ORDERS_DISCOUNT));
 const payInstance = ref(null);
 const payModalEl = ref(null);
 
@@ -635,7 +640,7 @@ async function submitPay() {
     method: payForm.value.method || "CASH",
     reference: payForm.value.reference?.trim() || null,
   };
-  if (payForm.value.discount_amount !== "" && Number(payForm.value.discount_amount) > 0) {
+  if (canManualDiscount.value && payForm.value.discount_amount !== "" && Number(payForm.value.discount_amount) > 0) {
     payload.discount_amount = Number(payForm.value.discount_amount);
   }
   busy.value = true;
@@ -1496,7 +1501,7 @@ onBeforeUnmount(() => {
                   <label class="form-label small mb-1">Reference (optional)</label>
                   <input v-model="payForm.reference" type="text" class="form-control" placeholder="e.g. mobile money txn ID" />
                 </div>
-                <div class="col-12">
+                <div v-if="canManualDiscount" class="col-12">
                   <label class="form-label small mb-1">Manual discount (optional)</label>
                   <input v-model="payForm.discount_amount" type="number" step="0.01" min="0" class="form-control" placeholder="0.00" />
                   <small class="text-muted">Applied as a one-off discount on this order before payment.</small>
