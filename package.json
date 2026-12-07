@@ -11,7 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "apexcharts": "^5.3.6",
+    "apexcharts": "^8.10.0",
     "axios": "^1.22.0",
     "bootstrap": "^5.3.8",
     "jspdf": "^4.2.1",
