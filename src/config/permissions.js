@@ -41,6 +41,9 @@ export const PERMS = {
   EXPENSE_MANAGE: "expense:manage",
   EXPENSE_APPROVE: "expense:approve",
   EXPENSE_UPLOAD: "expense:upload",
+
+  // Reports
+  REPORTS_VIEW: "reports:view",
 };
 
 // Roles considered "system admin" by the backend require_any_permission helper.

@@ -63,6 +63,14 @@ const routes = [
   { path: "/purchasing/supplier-prices", name: "supplier-prices", component: () => import("../views/purchasing/SupplierPrices.vue"), meta: { perm: [PERMS.PURCHASES_READ, PERMS.PURCHASES_MANAGE] } },
   { path: "/purchasing/stock-intake", name: "stock-intake", component: () => import("../views/purchasing/StockIntake.vue"), meta: { perm: PERMS.PURCHASES_MANAGE } },
 
+  // Reports
+  { path: "/reports", name: "reports", component: () => import("../views/reports/ReportsHome.vue"), meta: { perm: PERMS.REPORTS_VIEW } },
+  { path: "/reports/profit-loss", name: "report-profit-loss", component: () => import("../views/reports/ProfitLoss.vue"), meta: { perm: PERMS.REPORTS_VIEW } },
+  { path: "/reports/sales", name: "report-sales", component: () => import("../views/reports/SalesSummary.vue"), meta: { perm: PERMS.REPORTS_VIEW } },
+  { path: "/reports/items", name: "report-items", component: () => import("../views/reports/ItemSales.vue"), meta: { perm: PERMS.REPORTS_VIEW } },
+  { path: "/reports/expenses", name: "report-expenses", component: () => import("../views/reports/ExpensesReport.vue"), meta: { perm: PERMS.REPORTS_VIEW } },
+  { path: "/reports/purchases", name: "report-purchases", component: () => import("../views/reports/PurchasesReport.vue"), meta: { perm: PERMS.REPORTS_VIEW } },
+
   // POS
   { path: "/pos/new-order", redirect: "/pos/v2/new-order" },
   { path: "/pos/order/:id", name: "pos-order", component: () => import("../views/pos/Order.vue"), props: true },

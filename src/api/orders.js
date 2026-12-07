@@ -10,6 +10,11 @@ export const openOrder = (payload) =>
 export const listOrders = (params = {}) =>
   http.get(`${base}/orders`, { params }).then((r) => r.data);
 
+// Range-scoped report feed: orders plus their sold lines, flattened for Excel.
+// date_from / date_to are required and read as store-local calendar dates.
+export const exportOrders = (params = {}) =>
+  http.get(`${base}/orders/export`, { params }).then((r) => r.data);
+
 export const getOrder = (orderId) =>
   http.get(`${base}/orders/${orderId}`).then((r) => r.data);
 

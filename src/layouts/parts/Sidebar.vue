@@ -290,6 +290,31 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
           </div>
         </li>
 
+        <!-- Reports -->
+        <li
+          class="side-nav-item"
+          v-if="can('reports:view')"
+          :class="{ 'menuitem-active': isGroupOpen(['/reports']) }"
+        >
+          <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarReports" aria-controls="sidebarReports"
+             :aria-expanded="isGroupOpen(['/reports']) ? 'true' : 'false'">
+            <i class="ri-file-chart-line"></i>
+            <span>Reports</span>
+            <span class="menu-arrow"></span>
+          </a>
+          <div class="collapse" id="sidebarReports" data-bs-parent="#sidebar-accordion"
+               :class="{ show: isGroupOpen(['/reports']) }">
+            <ul class="side-nav-second-level">
+              <li><router-link to="/reports" exact-active-class="active">All Reports</router-link></li>
+              <li><router-link to="/reports/profit-loss">Profit &amp; Loss</router-link></li>
+              <li><router-link to="/reports/sales">Sales Summary</router-link></li>
+              <li><router-link to="/reports/items">Menu Item Performance</router-link></li>
+              <li><router-link to="/reports/expenses">Expenses</router-link></li>
+              <li><router-link to="/reports/purchases">Purchases</router-link></li>
+            </ul>
+          </div>
+        </li>
+
         <!-- Help box -->
         <div v-if="showHelp" class="help-box text-white">
           <a href="javascript:void(0);" class="float-end close-btn text-white" @click.prevent="hideHelpBox" aria-label="Hide help">

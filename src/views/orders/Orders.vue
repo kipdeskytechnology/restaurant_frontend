@@ -3,19 +3,28 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import DefaultLayout from "../../layouts/DefaultLayout.vue";
 import http from "../../api/http";
-import { listOrders } from "../../api/orders";
+import { listOrders, exportOrders } from "../../api/orders";
+import { buildWorkbook, exportFilename } from "../../utils/ordersExport";
 
 const router = useRouter();
 
 const loading = ref(false);
 const refreshing = ref(false);
+const exporting = ref(false);
 const outlets = ref([]);
+
+// Ceiling for the on-screen table only (the list endpoint caps `limit` at 500).
+// The Excel report uses its own endpoint with a far higher limit, so a wide
+// range still exports in full even when the table below is clipped.
+const ROW_LIMIT = 500;
 
 const filters = ref({
   outlet_id: "",
   status: "all",
   order_type: "",
   q: "",
+  date_from: "",
+  date_to: "",
 });
 
 const rows = ref([]);
@@ -39,13 +48,24 @@ async function loadOutlets() {
   outlets.value = Array.isArray(data) ? data : [];
 }
 
+// The page is date-scoped: nothing is fetched or shown until a From AND To are
+// set. Avoids pulling the whole order history on every visit, and makes what's
+// on screen always mean "orders in this range".
+const rangeApplied = computed(() => !!filters.value.date_from && !!filters.value.date_to);
+
 async function load(showSpinner = true) {
+  if (!rangeApplied.value || invalidRange.value) {
+    rows.value = [];
+    return;
+  }
   if (showSpinner) loading.value = true;
   else refreshing.value = true;
   try {
     const params = {
-      limit: 200,
+      limit: ROW_LIMIT,
       status: filters.value.status,
+      date_from: filters.value.date_from,
+      date_to: filters.value.date_to,
     };
     if (filters.value.outlet_id) params.outlet_id = Number(filters.value.outlet_id);
     if (filters.value.order_type) params.order_type = filters.value.order_type;
@@ -130,23 +150,161 @@ function setStatusFilter(k) {
   load(false);
 }
 
+// Deliberately leaves the date range alone — the range is what makes the page
+// show anything at all, so wiping it here would just blank the screen.
 function clearAll() {
-  filters.value = { outlet_id: "", status: "all", order_type: "", q: "" };
+  filters.value.outlet_id = "";
+  filters.value.status = "all";
+  filters.value.order_type = "";
+  filters.value.q = "";
   load(false);
 }
 
 const isFiltered = computed(
   () =>
-    filters.value.outlet_id ||
+    !!filters.value.outlet_id ||
     filters.value.status !== "all" ||
-    filters.value.order_type ||
+    !!filters.value.order_type ||
     !!filters.value.q
 );
 
+// ---- date range ----
+// `<input type="date">` speaks YYYY-MM-DD, which is exactly what the API wants.
+// The backend reads these as calendar dates in the STORE's timezone, so what you
+// pick here lines up with the "Opened" column rather than drifting by a day.
+function toInputDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
+
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d;
+}
+
+const DATE_PRESETS = [
+  { key: "today",     label: "Today",        range: () => [new Date(), new Date()] },
+  { key: "7d",        label: "Last 7 days",  range: () => [daysAgo(6), new Date()] },
+  { key: "30d",       label: "Last 30 days", range: () => [daysAgo(29), new Date()] },
+  {
+    key: "month",
+    label: "This month",
+    range: () => {
+      const now = new Date();
+      return [new Date(now.getFullYear(), now.getMonth(), 1), now];
+    },
+  },
+];
+
+function applyPreset(key) {
+  const p = DATE_PRESETS.find((x) => x.key === key);
+  if (!p) return;
+  const [from, to] = p.range();
+  filters.value.date_from = toInputDate(from);
+  filters.value.date_to = toInputDate(to);
+  load(false);
+}
+
+const activePreset = computed(() => {
+  const { date_from, date_to } = filters.value;
+  if (!date_from || !date_to) return null;
+  for (const p of DATE_PRESETS) {
+    const [f, t] = p.range();
+    if (toInputDate(f) === date_from && toInputDate(t) === date_to) return p.key;
+  }
+  return null;
+});
+
+const invalidRange = computed(
+  () =>
+    !!filters.value.date_from &&
+    !!filters.value.date_to &&
+    filters.value.date_from > filters.value.date_to
+);
+
+function onDateChange() {
+  if (invalidRange.value) return; // wait for the user to fix it before hitting the API
+  load(false);
+}
+
+function clearDates() {
+  filters.value.date_from = "";
+  filters.value.date_to = "";
+  load(false);
+}
+
+const hasDateRange = computed(() => !!filters.value.date_from || !!filters.value.date_to);
+
+// Honest about truncation: hitting the limit means there are probably more
+// orders in this range than the table is showing.
+const isCapped = computed(() => rows.value.length >= ROW_LIMIT);
+
+// ---- Excel export ----
+// The table runs on the lightweight list endpoint; the report pulls its own,
+// richer payload (line items, categories, cashier, financial breakdown) for the
+// same range and filters, so the workbook carries far more than the columns on
+// screen — and isn't limited to the table's 500 rows.
+async function exportExcel() {
+  if (!rangeApplied.value || invalidRange.value || exporting.value) return;
+  exporting.value = true;
+  try {
+    const params = {
+      date_from: filters.value.date_from,
+      date_to: filters.value.date_to,
+      status: filters.value.status,
+    };
+    if (filters.value.outlet_id) params.outlet_id = Number(filters.value.outlet_id);
+    if (filters.value.order_type) params.order_type = filters.value.order_type;
+    if (filters.value.q) params.q = filters.value.q;
+
+    const payload = await exportOrders(params);
+
+    if (!payload?.orders?.length) {
+      showModal("Nothing to export", "No orders matched this date range and filter.");
+      return;
+    }
+
+    const outletName = filters.value.outlet_id
+      ? outlets.value.find((o) => String(o.id) === String(filters.value.outlet_id))?.name
+      : "";
+
+    // Loaded on demand — SheetJS is large and most visits never export.
+    const XLSX = await import("xlsx");
+    const wb = buildWorkbook(XLSX, payload, {
+      generatedAt: new Date().toLocaleString(),
+      outlet: outletName || "All outlets",
+      status: filters.value.status === "all" ? "All" : filters.value.status,
+      orderType: filters.value.order_type ? filters.value.order_type : "All types",
+      search: filters.value.q || "—",
+    });
+
+    // No `cellDates` on write: that emits ECMA-376 `t="d"` ISO cells, which Excel
+    // never produces and reads inconsistently. Numeric serials plus the `z`
+    // formats set per column are what Excel actually understands as dates.
+    XLSX.writeFile(wb, exportFilename(payload), { compression: true });
+
+    if (payload.truncated) {
+      showModal(
+        "Report truncated",
+        "This range has more orders than the export limit allows, so the workbook is incomplete. " +
+          "Export in smaller date ranges to capture everything."
+      );
+    }
+  } catch (e) {
+    const msg = e?.response?.data?.detail || e?.message || "Could not build the Excel file.";
+    showModal("Export failed", msg);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 onMounted(async () => {
   try {
+    // Outlets only — orders wait for the user to choose a date range.
     await loadOutlets();
-    await load();
   } catch (e) {
     const msg = e?.response?.data?.detail || e?.message || "Failed to initialize";
     showModal("Error", msg);
@@ -161,15 +319,34 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2 class="page-title">Orders</h2>
-        <div class="page-sub">
+        <div class="page-sub" v-if="rangeApplied">
           <strong>{{ counts.total }}</strong> order{{ counts.total === 1 ? '' : 's' }}
           <span class="dot">•</span>
           Total <strong>K {{ fmtMoney(totalSum) }}</strong>
+          <span class="dot">•</span>
+          {{ filters.date_from === filters.date_to
+            ? filters.date_from
+            : `${filters.date_from} → ${filters.date_to}` }}
         </div>
+        <div class="page-sub" v-else>Pick a date range to view orders</div>
       </div>
       <div class="d-flex gap-2">
-        <button class="btn btn-light" @click="load(false)" :disabled="refreshing || loading">
+        <button
+          class="btn btn-light"
+          @click="load(false)"
+          :disabled="refreshing || loading || !rangeApplied"
+        >
           <i class="ri-refresh-line" :class="{ rotating: refreshing }"></i>
+        </button>
+        <button
+          class="btn btn-soft-success"
+          @click="exportExcel"
+          :disabled="exporting || loading || !rangeApplied || invalidRange"
+          :title="rangeApplied ? 'Download a full Excel report for this date range' : 'Pick a date range first'"
+        >
+          <span v-if="exporting" class="spinner-border spinner-border-sm me-1"></span>
+          <i v-else class="ri-file-excel-2-line me-1"></i>
+          {{ exporting ? 'Exporting…' : 'Export to Excel' }}
         </button>
         <router-link class="btn btn-primary" to="/pos/v2/new-order">
           <i class="ri-add-line me-1"></i> New Order
@@ -229,21 +406,93 @@ onMounted(async () => {
             <i class="ri-close-line me-1"></i> Clear
           </button>
         </div>
+
+        <!-- ---- date range row ---- -->
+        <div class="date-row">
+          <div class="date-field">
+            <label class="date-label">From</label>
+            <input
+              v-model="filters.date_from"
+              type="date"
+              class="form-control form-control-sm"
+              :max="filters.date_to || undefined"
+              @change="onDateChange"
+            />
+          </div>
+          <div class="date-field">
+            <label class="date-label">To</label>
+            <input
+              v-model="filters.date_to"
+              type="date"
+              class="form-control form-control-sm"
+              :min="filters.date_from || undefined"
+              @change="onDateChange"
+            />
+          </div>
+
+          <div class="preset-group">
+            <button
+              v-for="p in DATE_PRESETS"
+              :key="p.key"
+              class="preset-chip"
+              :class="{ active: activePreset === p.key }"
+              @click="applyPreset(p.key)"
+            >
+              {{ p.label }}
+            </button>
+            <button v-if="hasDateRange" class="preset-chip preset-clear" @click="clearDates">
+              <i class="ri-close-line"></i> Clear dates
+            </button>
+          </div>
+        </div>
+
+        <div v-if="invalidRange" class="range-warn">
+          <i class="ri-error-warning-line me-1"></i>
+          “From” is after “To” — adjust the range to see results.
+        </div>
       </div>
+    </div>
+
+    <div v-if="rangeApplied && isCapped" class="cap-note">
+      <i class="ri-information-line me-1"></i>
+      The table is showing the {{ ROW_LIMIT }} most recent orders in this range — there may be more.
+      The Excel report is not limited to these {{ ROW_LIMIT }}, but narrowing the range keeps both complete.
     </div>
 
     <!-- ============== Table ============== -->
     <div class="card">
-      <div v-if="loading" class="loading-row">
+      <!-- Nothing is fetched until a range is chosen, so this is the resting state. -->
+      <div v-if="!rangeApplied" class="empty-row">
+        <i class="ri-calendar-2-line empty-icon"></i>
+        <div>
+          <div class="empty-title">Choose a date range</div>
+          <div class="empty-sub">
+            Orders are shown for a date range only. Pick
+            <strong>From</strong> and <strong>To</strong> above, or use a quick range.
+          </div>
+        </div>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          <button
+            v-for="p in DATE_PRESETS"
+            :key="p.key"
+            class="btn btn-sm btn-light"
+            @click="applyPreset(p.key)"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="loading" class="loading-row">
         <span class="spinner-border spinner-border-sm me-2"></span> Loading orders…
       </div>
 
       <div v-else-if="!rows.length" class="empty-row">
         <i class="ri-receipt-line empty-icon"></i>
         <div>
-          <div class="empty-title">{{ isFiltered ? 'No orders match your filters.' : 'No orders yet.' }}</div>
+          <div class="empty-title">No orders in this date range.</div>
           <div class="empty-sub">
-            <span v-if="isFiltered">Try clearing filters, or </span>
+            <span v-if="isFiltered">Try widening the range or clearing the other filters, or </span>
             start a new ticket to get going.
           </div>
         </div>
@@ -443,6 +692,76 @@ onMounted(async () => {
   transform: translateY(-50%);
   color: var(--ct-secondary-color, #94a3b8);
   pointer-events: none;
+}
+
+/* ============= Date range ============= */
+.date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--ct-border-color, #e6e9ef);
+}
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.date-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ct-secondary-color, #94a3b8);
+}
+.date-field input {
+  width: auto;
+  min-width: 150px;
+}
+
+.preset-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+.preset-chip {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--ct-border-color, #e6e9ef);
+  background: var(--ct-card-bg, #fff);
+  color: var(--ct-secondary-color, #64748b);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.preset-chip:hover { border-color: rgba(99, 102, 241, 0.35); color: var(--ct-body-color, #1e293b); }
+.preset-chip.active {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: var(--ct-primary, #6366f1);
+  color: var(--ct-primary, #6366f1);
+}
+.preset-clear { color: var(--ct-secondary-color, #94a3b8); }
+
+.range-warn {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.cap-note {
+  margin-bottom: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  background: rgba(245, 158, 11, 0.1);
+  color: #b45309;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 /* ============= Loading / empty ============= */
