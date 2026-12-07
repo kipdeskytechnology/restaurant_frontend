@@ -456,13 +456,20 @@ function startRealtime() {
     pusherActive.value = false;
     return;
   }
-  const channel = `store-${storeId}-kds`;
-  pusherUnsub.value = pusherSubscribe(channel, {
-    "kds.lines-sent": onLinesSent,
-    "kds.line-status": onLineStatusEvent,
-    "kds.order-bumped": onOrderBumped,
-    "kds.order-ready-all": onOrderReadyAll,
-  });
+  const channel = `private-store-${storeId}-kds`;
+  pusherUnsub.value = pusherSubscribe(
+    channel,
+    {
+      "kds.lines-sent": onLinesSent,
+      "kds.line-status": onLineStatusEvent,
+      "kds.order-bumped": onOrderBumped,
+      "kds.order-ready-all": onOrderReadyAll,
+    },
+    {
+      // Not signed (e.g. backend not upgraded yet): poll at the fast rate.
+      onError: () => { pusherActive.value = false; },
+    },
+  );
   pusherActive.value = !!pusherUnsub.value;
 }
 
