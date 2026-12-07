@@ -44,6 +44,18 @@ export const PERMS = {
 
   // Reports
   REPORTS_VIEW: "reports:view",
+
+  // Point of sale (backend migration b4d2e8f1a7c3 grants these to every
+  // role that existed before; owners remove them per role)
+  ORDERS_READ: "orders:read",
+  ORDERS_MANAGE: "orders:manage",
+  PAYMENTS_READ: "payments:read",
+  CASH_READ: "cash:read",
+  CASH_MANAGE: "cash:manage",
+  CUSTOMERS_READ: "customers:read",
+  CUSTOMERS_MANAGE: "customers:manage",
+  KDS_READ: "kds:read",
+  KDS_MANAGE: "kds:manage",
 };
 
 // Roles considered "system admin" by the backend require_any_permission helper.

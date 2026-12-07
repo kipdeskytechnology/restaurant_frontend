@@ -818,8 +818,10 @@ function printQr() {
   const dataUrl = canvas.toDataURL("image/png");
   const w = window.open("", "_blank", "width=600,height=700");
   if (!w) { toast.error("Popup blocked. Allow popups to print."); return; }
-  const storeName = storeProfile.value?.name || "Public Menu";
-  const link = publicMenuUrl.value || "";
+  // Store name and link are user-editable text: escape before writing HTML.
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const storeName = esc(storeProfile.value?.name || "Public Menu");
+  const link = esc(publicMenuUrl.value || "");
   w.document.write(`
     <!doctype html>
     <html>

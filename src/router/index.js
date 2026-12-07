@@ -28,12 +28,12 @@ const routes = [
   { path: "/setup/tax", name: "setup-tax", component: () => import("../views/setup/Tax.vue"), meta: { perm: [PERMS.TAX_READ, PERMS.TAX_MANAGE] } },
   { path: "/setup/uom", name: "setup-uom", component: () => import("../views/setup/Uom.vue"), meta: { perm: [PERMS.UOM_READ, PERMS.UOM_MANAGE] } },
   { path: "/setup/discounts", name: "setup-discounts", component: () => import("../views/setup/Discounts.vue"), meta: { perm: [PERMS.DISCOUNTS_READ, PERMS.DISCOUNTS_MANAGE] } },
-  { path: "/setup/customers", name: "setup-customers", component: () => import("../views/setup/Customers.vue") },
+  { path: "/setup/customers", name: "setup-customers", component: () => import("../views/setup/Customers.vue"), meta: { perm: [PERMS.CUSTOMERS_READ, PERMS.CUSTOMERS_MANAGE] } },
 
   // Cash / expenses
-  { path: "/cash/shifts", name: "cash-shifts", component: () => import("../views/cash/Shifts.vue") },
-  { path: "/cash/drawers", name: "cash-drawers", component: () => import("../views/cash/Drawers.vue") },
-  { path: "/cash/movements", name: "cash-movements", component: () => import("../views/cash/Movements.vue") },
+  { path: "/cash/shifts", name: "cash-shifts", component: () => import("../views/cash/Shifts.vue"), meta: { perm: [PERMS.CASH_READ, PERMS.CASH_MANAGE] } },
+  { path: "/cash/drawers", name: "cash-drawers", component: () => import("../views/cash/Drawers.vue"), meta: { perm: [PERMS.CASH_READ, PERMS.CASH_MANAGE] } },
+  { path: "/cash/movements", name: "cash-movements", component: () => import("../views/cash/Movements.vue"), meta: { perm: [PERMS.CASH_READ, PERMS.CASH_MANAGE] } },
   { path: "/cash/expenses", name: "expenses", component: () => import("../views/expenses/Expenses.vue"), meta: { perm: PERMS.EXPENSE_VIEW } },
   { path: "/cash/expenses/:id", name: "expense-view", component: () => import("../views/expenses/ExpenseView.vue"), props: true, meta: { perm: PERMS.EXPENSE_VIEW } },
 
@@ -73,14 +73,14 @@ const routes = [
 
   // POS
   { path: "/pos/new-order", redirect: "/pos/v2/new-order" },
-  { path: "/pos/order/:id", name: "pos-order", component: () => import("../views/pos/Order.vue"), props: true },
-  { path: "/pos/v2/new-order", name: "pos-v2-new-order", component: () => import("../views/pos/PosV2.vue") },
+  { path: "/pos/order/:id", name: "pos-order", component: () => import("../views/pos/Order.vue"), props: true, meta: { perm: PERMS.ORDERS_MANAGE } },
+  { path: "/pos/v2/new-order", name: "pos-v2-new-order", component: () => import("../views/pos/PosV2.vue"), meta: { perm: PERMS.ORDERS_MANAGE } },
 
   // KDS
-  { path: "/kds", name: "kds", component: () => import("../views/kds/KdsView.vue") },
+  { path: "/kds", name: "kds", component: () => import("../views/kds/KdsView.vue"), meta: { perm: [PERMS.KDS_READ, PERMS.KDS_MANAGE] } },
 
-  { path: "/orders", name: "orders", component: () => import("../views/orders/Orders.vue") },
-  { path: "/payments", name: "payments", component: () => import("../views/payments/Payments.vue") },
+  { path: "/orders", name: "orders", component: () => import("../views/orders/Orders.vue"), meta: { perm: [PERMS.ORDERS_READ, PERMS.ORDERS_MANAGE] } },
+  { path: "/payments", name: "payments", component: () => import("../views/payments/Payments.vue"), meta: { perm: PERMS.PAYMENTS_READ } },
 ];
 
 const router = createRouter({

@@ -121,8 +121,9 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
           </router-link>
         </li>
 
-        <!-- POS / Orders / Payments / KDS — any authenticated user -->
+        <!-- POS / Orders / Payments / KDS -->
         <li
+          v-if="can(['orders:read','payments:read','kds:read'])"
           class="side-nav-item"
           :class="{ 'menuitem-active': isGroupOpen(['/pos','/orders','/payments','/kds']) }"
         >
@@ -135,10 +136,10 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
           <div class="collapse" id="sidebarPos" data-bs-parent="#sidebar-accordion"
                :class="{ show: isGroupOpen(['/pos','/orders','/payments','/kds']) }">
             <ul class="side-nav-second-level">
-              <li><router-link to="/pos/v2/new-order">New Order</router-link></li>
-              <li><router-link to="/orders">Orders</router-link></li>
-              <li><router-link to="/kds">Kitchen Display</router-link></li>
-              <li><router-link to="/payments">Payments</router-link></li>
+              <li v-if="can('orders:manage')"><router-link to="/pos/v2/new-order">New Order</router-link></li>
+              <li v-if="can('orders:read')"><router-link to="/orders">Orders</router-link></li>
+              <li v-if="can('kds:read')"><router-link to="/kds">Kitchen Display</router-link></li>
+              <li v-if="can('payments:read')"><router-link to="/payments">Payments</router-link></li>
             </ul>
           </div>
         </li>
@@ -221,6 +222,7 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
 
         <!-- Cash -->
         <li
+          v-if="can(['cash:read','expense:view'])"
           class="side-nav-item"
           :class="{ 'menuitem-active': isGroupOpen(['/cash','/shifts','/cash-drawers','/cash-movements']) }"
         >
@@ -233,9 +235,9 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
           <div class="collapse" id="sidebarCash" data-bs-parent="#sidebar-accordion"
                :class="{ show: isGroupOpen(['/cash','/shifts','/cash-drawers','/cash-movements']) }">
             <ul class="side-nav-second-level">
-              <li><router-link to="/cash/drawers">Cash Drawers</router-link></li>
-              <li><router-link to="/cash/shifts">Shifts</router-link></li>
-              <li><router-link to="/cash/movements">Cash Movements</router-link></li>
+              <li v-if="can('cash:read')"><router-link to="/cash/drawers">Cash Drawers</router-link></li>
+              <li v-if="can('cash:read')"><router-link to="/cash/shifts">Shifts</router-link></li>
+              <li v-if="can('cash:read')"><router-link to="/cash/movements">Cash Movements</router-link></li>
               <li v-if="can('expense:view')"><router-link to="/cash/expenses">Expenses</router-link></li>
             </ul>
           </div>
@@ -244,7 +246,7 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
         <!-- Setup -->
         <li
           class="side-nav-item"
-          v-if="can(['tax:read','uom:read','discounts:read','menu:read'])"
+          v-if="can(['tax:read','uom:read','discounts:read','menu:read','customers:read'])"
           :class="{ 'menuitem-active': isGroupOpen(['/setup','/tax','/uom']) }"
         >
           <a class="side-nav-link" data-bs-toggle="collapse" href="#sidebarSetup" aria-controls="sidebarSetup"
@@ -256,7 +258,7 @@ const helpTo = computed(() => (isSystemAdmin.value ? "/system/stores" : "/dashbo
           <div class="collapse" id="sidebarSetup" data-bs-parent="#sidebar-accordion"
                :class="{ show: isGroupOpen(['/setup','/customers','/discounts','/tax','/uom']) }">
             <ul class="side-nav-second-level">
-              <li><router-link to="/setup/customers">Customers</router-link></li>
+              <li v-if="can('customers:read')"><router-link to="/setup/customers">Customers</router-link></li>
               <li v-if="can('discounts:read')"><router-link to="/setup/discounts">Discounts</router-link></li>
               <li v-if="can('tax:read')"><router-link to="/setup/tax">Tax</router-link></li>
               <li v-if="can('uom:read')"><router-link to="/setup/uom">Units of Measure</router-link></li>
